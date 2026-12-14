@@ -1,0 +1,62 @@
+extends "res://tests/last_post.gd"
+func _run():
+	game=load("res://village.tscn").instantiate()
+	game.journal.save_file=output+"/link-empty.cfg"
+	game.hud.save_path=output+"/link-settings.cfg"
+	root.add_child(game)
+	game.journal.save_file=output+"/link-active.cfg"
+	bind_game()
+	await settle(12)
+	for route in 2:
+		game.begin_chapter(2,true)
+		ui._begin()
+		game.echo.data.step=game.echo.Step.HEAR
+		game.echo.data.route=-1
+		game.echo.data.posted=3
+		game.echo.data.plates=3
+		game.echo._save()
+		await settle()
+		var day=float(game.weather.hour)
+		await tap(KEY_E)
+		expect(ui.echo_panel.page=="recipient","chapter three final question")
+		await tap(KEY_1+route)
+		expect(game.echo.cinema.current and ui.echo_panel.page=="finish","chapter three ending")
+		await tap(KEY_2)
+		expect(ui.mode==ui.PanelState.LANTERN and page.page=="record","continue directly to final chapter")
+		expect(page.body.text.contains("耳机" if route==0 else "钟声"),"letter remembers the selected ending")
+		expect(absf(day-game.weather.hour)<.2 and not game.echo.cinema.current,"previous film restored")
+		if route==0:
+			await tap(KEY_ESCAPE)
+			expect(game.player.active and last.step==last.Step.IDLE,"cancel fourth chapter preview")
+	await tap(KEY_E)
+	await settle(6)
+	expect(last.tracking and not game.echo.tracking and game.echo.data.last==1,"chapter four begins after third")
+	await tap(KEY_E)
+	expect(page.page=="invitation","read letter at airport")
+	await tap(KEY_2)
+	await position_at(last.SPOTS[0]+Vector3.UP*.15)
+	await tap(KEY_F)
+	expect(game.balloon.active,"balloon trip")
+	await tap(KEY_ESCAPE)
+	ui.buttons.title.pressed.emit()
+	await tap(KEY_1)
+	await tap(KEY_ESCAPE)
+	ui.buttons.start.pressed.emit()
+	await settle()
+	expect(game.balloon.active and last.tracking and game.balloon.camera.current,"preview and return leaves ride intact")
+	await tap(KEY_ESCAPE)
+	ui.buttons.title.pressed.emit()
+	await tap(KEY_1)
+	await tap(KEY_E)
+	await settle(10)
+	expect(not game.balloon.active and game.can_board() and not last.tracking,"leaving ride for first chapter")
+	expect(last.step==last.Step.TRAILS and game.echo.data.last==1,"prior tasks survive")
+	await tap(KEY_ESCAPE)
+	ui.buttons.title.pressed.emit()
+	await tap(KEY_4)
+	await tap(KEY_E)
+	await settle(10)
+	expect(last.step==last.Step.TRAILS and last.tracking and game.can_board() and game.player.is_on_floor(),"return to pending trails")
+	await game.sound.drain()
+	print("CHAPTER LINKS ",failures)
+	quit(failures.size())
